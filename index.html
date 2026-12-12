@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مصاريفي</title>
+<meta name="claude:search" content="مصاريفي: تطبيق عربي لتتبع المصاريف والدخل الشهري على الموبايل. بتسجل معاملات بتصنيفات، وتشوف تقارير ورسم بياني، وتحدد ميزانية شهرية، وتعمل نسخة احتياطية وتصدير Excel. شبه تطبيقات expense tracker ومدير الميزانية.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#f4f7f6;--card:#fff;--tx:#1b2b29;--mut:#6b7c79;--pri:#0f766e;--red:#d64545;--grn:#2e9e5b;--line:#dfe7e5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a19;--card:#182624;--tx:#e8f1ef;--mut:#93a8a4;--pri:#38b2a5;--line:#2a3d3a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a19;--card:#182624;--tx:#e8f1ef;--mut:#93a8a4;--pri:#38b2a5;--line:#2a3d3a}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding-bottom:84px}
+h1{font-size:20px;margin:0;padding:14px 16px 4px}
+.mb{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+.ic{background:none;border:0;font-size:28px;color:var(--pri);padding:4px 12px}
+.sum{display:flex;gap:8px;padding:8px 12px}
+.c{flex:1;background:var(--card);border-radius:12px;padding:10px;text-align:center;border:1px solid var(--line)}
+.c small{color:var(--mut);display:block}.c b{font-size:17}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);margin:6px 12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.row .m{flex:1;min-width:0}.row small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r{color:var(--red)}.g{color:var(--grn)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pri)}.bar i.o{background:var(--red)}
+.pad{padding:8px 16px}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav button{flex:1;background:none;border:0;padding:10px 0;color:var(--mut);font-size:12px}.nav button span{display:block;font-size:20px}.nav .on{color:var(--pri);font-weight:700}
+.fab{position:fixed;left:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--pri);color:#fff;border:0;border-radius:28px;padding:14px 20px;font-weight:700;box-shadow:0 3px 10px #0004}
+.md{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:5}
+.sh{background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:16px;max-height:92%;overflow:auto}
+.sh input,.sh select{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tg{display:flex;gap:8px}.tg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}.tg .on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.bt{width:100%;padding:13px;border:0;border-radius:10px;background:var(--pri);color:#fff;font-weight:700;margin-top:8px}.bt.d{background:var(--red)}.bt.s{background:var(--bg);color:var(--tx);border:1px solid var(--line)}
+.ch{display:flex;align-items:flex-end;justify-content:space-around;height:150px;margin-top:10px}.ch div{text-align:center;font-size:10px}.ch i{display:block;width:26px;background:var(--pri);border-radius:4px;margin:2px auto}
+.bi{width:110px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ls{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#t{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;z-index:9;display:none}
+.empty{text-align:center;color:var(--mut);padding:30px}
+</style>
+</head>
+<body>
+<h1>💰 مصاريفي</h1>
+<div id="mb" class="mb"></div>
+<div id="main"></div>
+<button class="fab" id="fab" onclick="sheet()">+ إضافة</button>
+<div class="nav" id="nav"></div>
+<div id="md"></div>
+<div id="t"></div>
+<script>
+const BASE=['أكل وشرب','مواصلات','فواتير','بيت','صحة','تعليم','ترفيه','ملابس','أخرى'],INC=['مرتب','عمل حر','هدية','أخرى'];let EXP=[...BASE];
+const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+let S={tx:[],bud:{}},tab=0,mo=new Date();mo.setDate(1);
+try{const j=localStorage.getItem('masrofi');if(j)S=JSON.parse(j)}catch(e){}
+S.tx=S.tx||[];S.bud=S.bud||{};S.cats=S.cats||[];S.goals=S.goals||[];S.st=S.st||0;EXP=[...BASE,...S.cats];
+const save=()=>{try{localStorage.setItem('masrofi',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=n=>(+n).toLocaleString('en',{maximumFractionDigits:2});
+const num=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،]/g,'.'));
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const ds=d=>ym(d)+'-'+String(d.getDate()).padStart(2,'0');
+const mtx=(m=mo)=>S.tx.filter(t=>t.date.startsWith(ym(m))).sort((a,b)=>b.date.localeCompare(a.date));
+const sum=(l,ty,c)=>l.filter(t=>t.type==ty&&(!c||t.cat==c)).reduce((a,t)=>a+t.amount,0);
+function toast(m){const t=$('t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
+function go(i){tab=i;render()}
+function mv(n){mo=new Date(mo.getFullYear(),mo.getMonth()+n,1);render()}
+function render(){
+ $('nav').innerHTML=['🧾|المعاملات','📊|التقارير','🎯|الميزانية','🐷|التوفير','⚙️|المزيد'].map((x,i)=>{const[a,b]=x.split('|');return `<button class="${tab==i?'on':''}" onclick="go(${i})"><span>${a}</span>${b}</button>`}).join('');
+ $('fab').style.display=tab==0?'block':'none';
+ $('mb').style.display=tab==4?'none':'flex';
+ $('mb').innerHTML=`<button class="ic" onclick="mv(-1)">›</button><span>${MN[mo.getMonth()]} ${mo.getFullYear()}</span><button class="ic" onclick="mv(1)">‹</button>`;
+ $('main').innerHTML=[tx,rep,bud,sav,more][tab]();
+}
+function tx(){
+ const l=mtx(),i=sum(l,'income'),e=sum(l,'expense');
+ let h=`<div class="sum"><div class="c"><small>الدخل</small><b class="g">${fm(i)}</b></div><div class="c"><small>المصروف</small><b class="r">${fm(e)}</b></div><div class="c"><small>الرصيد</small><b>${fm(i-e)}</b></div></div>`;
+ if(!l.length)return h+'<div class="empty">مفيش معاملات في الشهر ده<br>اضغط + إضافة</div>';
+ return h+l.map(t=>`<div class="row" onclick="sheet('${t.id}')"><div class="m"><b>${esc(t.cat)}</b><small>${t.date}${t.note?' • '+esc(t.note):''}</small></div><b class="${t.type=='expense'?'r':'g'}">${t.type=='expense'?'-':'+'}${fm(t.amount)}</b></div>`).join('');
+}
+function rep(){
+ const l=mtx(),tot=sum(l,'expense'),by={};
+ l.filter(t=>t.type=='expense').forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amount);
+ const s=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ let h='<div class="pad"><b>المصروفات حسب التصنيف</b></div>';
+ h+=s.length?s.map(([k,v])=>`<div class="row"><div class="m"><div class="ls"><span>${esc(k)}</span><span>${fm(v)} (${Math.round(v/tot*100)}%)</span></div><div class="bar"><i style="width:${v/tot*100}%"></i></div></div></div>`).join(''):'<div class="empty">مفيش مصروفات الشهر ده</div>';
+ const ms=[5,4,3,2,1,0].map(n=>new Date(mo.getFullYear(),mo.getMonth()-n,1)),v=ms.map(m=>sum(mtx(m),'expense')),mx=Math.max(1,...v);
+ return h+`<div class="pad" style="margin-top:12px"><b>المصروف في آخر 6 شهور</b><div class="ch">${ms.map((m,i)=>`<div>${fm(v[i])}<i style="height:${v[i]/mx*100}px"></i>${MN[m.getMonth()]}</div>`).join('')}</div></div>`;
+}
+function bud(){
+ const l=mtx();
+ return '<div class="pad"><small>حدد ميزانية شهرية لكل بند (سيبها فاضية للإلغاء)</small></div><div class="row"><div class="m"><div class="ls"><input class="bi" id="nc" style="flex:1" type="text" placeholder="اسم بند جديد"><input class="bi" id="na" style="width:90px" type="text" inputmode="decimal" placeholder="الميزانية"></div><button class="bt" style="margin-top:8px" onclick="addC()">+ إضافة بند</button></div></div>'+EXP.map((c,i)=>{
+  const sp=sum(l,'expense',c),b=S.bud[c];
+  return `<div class="row"><div class="m"><div class="ls"><span>${esc(c)}</span><span><input class="bi" type="text" inputmode="decimal" placeholder="الميزانية" value="${b||''}" onchange="setB(${i},this.value)">${i>=BASE.length?`<button class="ic" style="font-size:18px;padding:4px 8px" onclick="delC(${i})">🗑</button>`:''}</span></div>${b?`<div class="bar"><i class="${sp>b?'o':''}" style="width:${Math.min(100,sp/b*100)}%"></i></div><small>${fm(sp)} من ${fm(b)}${sp>b?' ⚠ تجاوزت الميزانية':''}</small>`:''}</div></div>`}).join('');
+}
+function setB(i,v){const n=num(v);if(n>0)S.bud[EXP[i]]=n;else delete S.bud[EXP[i]];save();render()}
+function addC(){const n=$('nc').value.trim().slice(0,30),a=num($('na').value);
+ if(!n){toast('اكتب اسم البند');return}
+ if(EXP.some(c=>c.toLowerCase()==n.toLowerCase())){toast('البند ده موجود');return}
+ S.cats.push(n);EXP=[...BASE,...S.cats];if(a>0)S.bud[n]=a;save();render();toast('تمت إضافة البند')}
+function delC(i){const n=EXP[i];
+ if(S.tx.some(t=>t.cat==n)){toast('في معاملات على البند ده، مينفعش يتمسح');return}
+ S.cats=S.cats.filter(c=>c!=n);delete S.bud[n];EXP=[...BASE,...S.cats];save();render()}
+function sav(){
+ const l=mtx(),i=sum(l,'income'),e=sum(l,'expense'),sv=i-e,p=i>0?Math.round(sv/i*100):0,tg=S.st;
+ const all=S.tx.reduce((a,t)=>a+(t.type=='income'?t.amount:-t.amount),0);
+ const ms=[5,4,3,2,1,0].map(n=>new Date(mo.getFullYear(),mo.getMonth()-n,1)),v=ms.map(m=>{const x=mtx(m);return sum(x,'income')-sum(x,'expense')}),mx=Math.max(1,...v.map(Math.abs));
+ let h=`<div class="sum"><div class="c"><small>وفرت الشهر ده</small><b class="${sv<0?'r':'g'}">${fm(sv)}</b></div><div class="c"><small>نسبة التوفير</small><b>${p}%</b></div><div class="c"><small>صافي كل الشهور</small><b class="${all<0?'r':'g'}">${fm(all)}</b></div></div>`;
+ h+=`<div class="row"><div class="m"><div class="ls"><span>هدف التوفير الشهري</span><input class="bi" type="text" inputmode="decimal" placeholder="المبلغ" value="${tg||''}" onchange="setT(this.value)"></div>${tg>0?`<div class="bar"><i style="width:${Math.min(100,Math.max(0,sv)/tg*100)}%"></i></div><small>${fm(Math.max(0,sv))} من ${fm(tg)}${sv>=tg?' ✅ حققت الهدف':''}</small>`:''}</div></div>`;
+ h+=`<div class="pad"><b>وفرت كام في آخر 6 شهور</b><div class="ch">${ms.map((m,k)=>`<div>${fm(v[k])}<i style="height:${Math.abs(v[k])/mx*100}px;${v[k]<0?'background:var(--red)':''}"></i>${MN[m.getMonth()]}</div>`).join('')}</div><small>الأحمر معناه صرفت أكتر من الدخل</small></div>`;
+ h+=`<div class="pad" style="margin-top:8px"><b>أهداف التحويش</b></div><div class="row"><div class="m"><div class="ls"><input class="bi" id="gn" style="flex:1" type="text" placeholder="اسم الهدف (موبايل، سفر...)"><input class="bi" id="gt" style="width:90px" type="text" inputmode="decimal" placeholder="المبلغ"></div><button class="bt" style="margin-top:8px" onclick="addG()">+ إضافة هدف</button></div></div>`;
+ h+=S.goals.map(g=>`<div class="row"><div class="m"><div class="ls"><b>${esc(g.name)}</b><button class="ic" style="font-size:18px;padding:4px 8px" onclick="delG('${g.id}',this)">🗑</button></div><div class="bar"><i style="width:${Math.min(100,g.saved/g.target*100)}%"></i></div><small>${fm(g.saved)} من ${fm(g.target)} (${Math.round(g.saved/g.target*100)}%)${g.saved>=g.target?' 🎉':''}</small><div class="ls" style="margin-top:6px"><input class="bi" id="g${g.id}" type="text" inputmode="decimal" placeholder="المبلغ" style="flex:1"><button class="bt" style="width:auto;margin:0;padding:9px 12px" onclick="depG('${g.id}',1)">+ حوّشت</button><button class="bt s" style="width:auto;margin:0;padding:9px 12px" onclick="depG('${g.id}',-1)">سحب</button></div></div></div>`).join('');
+ return h+'<div class="pad"><small>"وفرت" = الدخل - المصروف في الشهر. مبالغ الأهداف بتتسجل لوحدها ومش بتتخصم من المعاملات.</small></div>';
+}
+function setT(v){const n=num(v);S.st=n>0?n:0;save();render()}
+function addG(){const n=$('gn').value.trim().slice(0,30),t=num($('gt').value);
+ if(!n){toast('اكتب اسم الهدف');return}
+ if(!(t>0)){toast('اكتب المبلغ المطلوب');return}
+ S.goals.push({id:String(Date.now()),name:n,target:t,saved:0});save();render();toast('تمت إضافة الهدف')}
+function depG(id,d){const g=S.goals.find(x=>x.id==id),a=num($('g'+id).value);
+ if(!g)return;if(!(a>0)){toast('اكتب مبلغ صحيح');return}
+ g.saved=Math.max(0,g.saved+d*a);save();render();toast(d>0?'اتسجّل التحويش':'اتسجّل السحب')}
+function delG(id,b){if(b.dataset.s){S.goals=S.goals.filter(x=>x.id!=id);save();render()}else{b.dataset.s=1;b.textContent='متأكد؟'}}
+function more(){
+ return `<div class="pad"><b>المزيد</b></div>
+ <div class="row" onclick="xl()"><div class="m"><b>📤 تصدير Excel</b><small>كل المعاملات والميزانية في ملف xlsx</small></div></div>
+ <div class="row" onclick="bk()"><div class="m"><b>💾 نسخة احتياطية</b><small>احفظ الملف في مكان آمن (Drive مثلًا)</small></div></div>
+ <div class="row" onclick="$('fl').click()"><div class="m"><b>♻️ استعادة نسخة</b><small>هتستبدل البيانات الحالية</small></div></div>
+ <input type="file" id="fl" accept=".json,application/json" hidden onchange="rs(this)">
+ <div class="pad"><small>البيانات محفوظة على جهازك. اعمل نسخة احتياطية من وقت للتاني.</small></div>`;
+}
+function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+async function dl(name,data){
+ const C=window.Capacitor;
+ if(C&&C.isNativePlatform&&C.isNativePlatform()){
+  try{
+   const F=C.Plugins.Filesystem,Sh=C.Plugins.Share;
+   const o=typeof data=='string'?{data:data,encoding:'utf8'}:{data:b64(data)};
+   await F.writeFile({path:name,directory:'CACHE',...o});
+   const u=await F.getUri({path:name,directory:'CACHE'});
+   await Sh.share({title:name,url:u.uri,dialogTitle:'احفظ الملف'});
+  }catch(e){if(!/cancel/i.test((e&&e.message)||''))toast('حصل خطأ في الحفظ')}
+  return;
+ }
+ const d=window.claude?await claude.use('downloads'):null;
+ if(!d){toast('التحميل مش متاح هنا');return}
+ try{await d.save({filename:name,data})}catch(e){if(!e||e.code!='declined')toast('حصل خطأ في الحفظ')}
+}
+function xl(){
+ if(!window.XLSX){toast('مكتبة Excel مش متاحة');return}
+ const wb=XLSX.utils.book_new(),r=[['التاريخ','النوع','التصنيف','المبلغ','ملاحظة']];
+ [...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>r.push([t.date,t.type=='expense'?'مصروف':'دخل',t.cat,t.amount,t.note||'']));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(r),'المعاملات');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['التصنيف','الميزانية الشهرية'],...Object.entries(S.bud)]),'الميزانية');
+ dl('masrofi_'+ds(new Date())+'.xlsx',XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+}
+function bk(){dl('masrofi_backup_'+ds(new Date())+'.json',JSON.stringify(S))}
+function rs(el){
+ const f=el.files[0];if(!f)return;
+ f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.tx))throw 0;
+  S={tx:j.tx,bud:j.bud||{},cats:j.cats||[],goals:j.goals||[],st:j.st||0};EXP=[...BASE,...S.cats];save();toast('تمت الاستعادة');render()}).catch(()=>toast('الملف ده مش نسخة صحيحة'));
+ el.value='';
+}
+function sheet(id){
+ const o=S.tx.find(t=>t.id==id);
+ let ty=o?o.type:'expense',cat=o?o.cat:EXP[0];
+ const opts=()=>(ty=='expense'?EXP:INC).map(c=>`<option ${c==cat?'selected':''}>${esc(c)}</option>`).join('');
+ $('md').innerHTML=`<div class="md" onclick="if(event.target==this)cl()"><div class="sh">
+ <div class="tg"><button id="b1" onclick="st('expense')">مصروف</button><button id="b2" onclick="st('income')">دخل</button></div>
+ <input id="am" type="text" inputmode="decimal" placeholder="المبلغ" value="${o?o.amount:''}">
+ <select id="ca" onchange="cat=this.value">${opts()}</select>
+ <input id="no" type="text" placeholder="ملاحظة (اختياري)" value="${o?esc(o.note):''}">
+ <input id="dt" type="date" value="${o?o.date:ds(new Date())}">
+ <button class="bt" onclick="sv('${o?o.id:''}')">حفظ</button>
+ ${o?'<button class="bt d" id="dx" onclick="dx(\''+o.id+'\')">حذف</button>':''}
+ <button class="bt s" onclick="cl()">إلغاء</button></div></div>`;
+ window.st=t=>{ty=t;cat=(t=='expense'?EXP:INC)[0];$('ca').innerHTML=opts();$('b1').className=t=='expense'?'on':'';$('b2').className=t=='income'?'on':''};
+ window.sv=i=>{
+  const a=num($('am').value),d=$('dt').value;
+  if(!(a>0)){toast('اكتب مبلغ صحيح');return}
+  if(!d){toast('اختار التاريخ');return}
+  const n={id:i||String(Date.now()),type:ty,amount:a,cat:$('ca').value,note:$('no').value.trim(),date:d};
+  S.tx=S.tx.filter(t=>t.id!=i);S.tx.push(n);save();cl();render();
+ };
+ window.dx=i=>{const b=$('dx');if(b.dataset.s){S.tx=S.tx.filter(t=>t.id!=i);save();cl();render()}else{b.dataset.s=1;b.textContent='متأكد؟ اضغط تاني للحذف'}};
+ st(ty);cat=o?o.cat:cat;$('ca').innerHTML=opts();
+}
+function cl(){$('md').innerHTML=''}
+render();
+</script>
+</body>
+</html>
